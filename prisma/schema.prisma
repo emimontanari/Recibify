@@ -1,0 +1,119 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String         @id @default(cuid())
+  email             String         @unique
+  name              String?
+  phone             String?
+  businessName      String?        // Nombre de la empresa si es usuario empresa
+  userType          UserType       @default(PERSONAL) // PERSONAL o BUSINESS
+  subscriptionPlan  SubscriptionPlan @default(FREE)
+  subscriptionEndsAt DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  
+  // Relaciones
+  receipts          Recibo[]
+  signatures        Signature[]
+  
+  @@map("users")
+}
+
+model Recibo {
+  id              String          @id @default(cuid())
+  receiptNumber   String          @unique // Número único del recibo
+  issuerId        String          // Quien emite el recibo
+  recipientName   String          // Nombre del destinatario
+  recipientEmail  String?         // Email del destinatario
+  recipientPhone  String?         // Teléfono del destinatario
+  amount          Float           // Monto del recibo
+  currency        String          @default("USD") // Moneda
+  description     String          // Descripción del pago
+  category        String          // Rubro/categoría
+  issueDate       DateTime        @default(now()) // Fecha de emisión
+  dueDate         DateTime?       // Fecha de vencimiento (opcional)
+  status          ReciboStatus    @default(PENDING) // PENDING, PAID, CANCELLED
+  paymentMethod   String?         // Método de pago
+  notes           String?         // Notas adicionales
+  whatsappSent    Boolean         @default(false) // Si se envió por WhatsApp
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  
+  // Relaciones
+  issuer          User            @relation(fields: [issuerId], references: [id])
+  signatures      Signature[]
+  
+  @@map("receipts")
+}
+
+model Signature {
+  id              String          @id @default(cuid())
+  receiptId       String          // Recibo asociado
+  signerId        String?         // Usuario que firma (opcional, puede ser externo)
+  signerName      String          // Nombre del firmante
+  signerEmail     String?         // Email del firmante
+  signerPhone     String?         // Teléfono del firmante
+  signatureData   String          // Datos de la firma (base64 o similar)
+  ipAddress       String?         // IP desde donde se firmó
+  userAgent       String?         // User agent del navegador
+  status          SignatureStatus @default(PENDING) // PENDING, SIGNED, REJECTED
+  signedAt        DateTime?       // Fecha de firma
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  
+  // Relaciones
+  receipt         Recibo          @relation(fields: [receiptId], references: [id])
+  signer          User?           @relation(fields: [signerId], references: [id])
+  
+  @@map("signatures")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  color       String?  // Color para la UI
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("categories")
+}
+
+// Enums
+enum UserType {
+  PERSONAL
+  BUSINESS
+}
+
+enum SubscriptionPlan {
+  FREE
+  PROFESSIONAL
+  BUSINESS
+}
+
+enum ReciboStatus {
+  PENDING
+  PAID
+  CANCELLED
+  EXPIRED
+}
+
+enum SignatureStatus {
+  PENDING
+  SIGNED
+  REJECTED
+}
